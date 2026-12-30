@@ -1,0 +1,10 @@
+.DS_Store
+Thumbs.db
+.env*
+*.local
+*.log
+*.pem
+*.key
+__pycache__/
+node_modules/
+project.private.config.json

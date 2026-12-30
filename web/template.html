@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>魁星点斗 · 朱笔点文运</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;width:100vw;height:100vh;height:100dvh;overflow:hidden;background:#39261f;display:grid;place-items:center;font-family:system-ui,sans-serif;touch-action:none}
+body:before{content:"";position:absolute;inset:0;background:linear-gradient(#4b332cb0,#2b1b19d4),var(--bg) center 45% / cover;filter:blur(25px);transform:scale(1.1);pointer-events:none}
+main{height:100%;width:min(100vw,47.6vh);width:min(100vw,47.6dvh);position:relative;box-shadow:0 0 65px #200c0baa;isolation:isolate;background:#bba894;overflow:hidden}
+canvas{display:block;height:100%;width:100%;touch-action:none;user-select:none}
+button{font:inherit;cursor:pointer;border:0}
+#pick{position:absolute;bottom:4%;right:4%;height:28px;padding:0 8px;border-radius:14px;border:1px solid #efd0a3;background:#4e3225e6;color:#fff5d5;font-size:11px}
+dialog{touch-action:pan-y;max-height:95dvh;overflow:auto;width:min(84vw,344px);border:2px solid #ebba60;border-radius:18px;background:#fff2cd;color:#45281d;padding:20px;font-size:15px}
+dialog::backdrop{background:#24180db0}
+h2{margin:6px 0;font-family:serif;color:#862516}
+p{line-height:1.6}dialog button{background:#b72714;color:#fff3cb;padding:12px;border-radius:9px;margin-top:8px;width:100%;font-weight:600}
+#done{background:#33251c}#cancel{position:absolute;top:0;right:6px;background:none;color:#743c20;width:40px;padding:2px;font-size:25px}
+#inset{position:absolute;pointer-events:none;top:env(safe-area-inset-top,0);bottom:env(safe-area-inset-bottom,0)}
+#alert{color:#99200c;font-weight:600}#alert:not(:empty){margin-top:10px}
+#choice{display:flex;align-items:center;justify-content:center;gap:6px;margin:7px auto 0;font-size:14px}
+#choice[hidden]{display:none}#full{accent-color:#ba2814}
+dialog.ready #choose{background:none;color:#6b3219;border:1px solid #af8045;padding:8px}
+#save{background:#624526}
+@media (max-aspect-ratio: 4/6){main{width:100vw}}
+</style>
+</head>
+<body>
+<main>
+<canvas role="img" aria-label="魁星点斗。点开始挑战，笔尖朝正上方时点出笔，空格键也能出笔。"></canvas>
+<div id="inset"></div>
+<button id="pick" hidden>原图设置</button>
+</main>
+<dialog id="dialog">
+<button id="cancel" aria-label="关闭">×</button>
+<h2>原图设置</h2>
+<p>已内置立体角色与 3D 五人合影封面。可在本机替换为五行三列角色图或透明底封面，再导出游戏。</p>
+<input id="file" type="file" accept="image/jpeg,image/png" hidden>
+<canvas id="portrait" hidden width="840" height="230" style="width:100%;height:auto;margin:auto;border-radius:12px;background:#faf1da;display:none"></canvas>
+<label id="choice" hidden><input type="checkbox" id="full">保留原纸白底</label>
+<div id="alert" role="status"></div>
+<button id="choose">选择角色三视图</button>
+<button id="changeCover">选择封面图片</button>
+<input id="coverFile" type="file" accept="image/png,image/jpeg" hidden>
+<button id="export">导出抖音工程</button>
+<button id="save">保存离线网页版</button>
+<button id="done">返回封面</button>
+</dialog>
+<script id="embedded" type="application/json">null</script>
+<script>/*CODE*/</script>
+<script>
+const bundle=/*BUNDLE*/;
+const source=file=>'data:'+({'jpg':'image/jpeg','png':'image/png','wav':'audio/wav','mp3':'audio/mpeg'}[file.split('.').pop()])+';base64,'+bundle['assets/'+file];
+
+const $=id=>document.getElementById(id);
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+const storeKey='kuixing_balloons_v2';
+const samples={},images={};
+let game,last=0,heroData='',audioCtx,loopNode,musicGain,backup,unlockedAudio=false;
+let musicOn=true,musicVolume=.49;
+function routeMusic(){
+  if(!unlockedAudio)return;
+  const run=musicOn&&!document.hidden;
+  if(backup){
+    backup.volume=musicVolume;
+    if(run)backup.play().catch(()=>{});else backup.pause();
+    return;
+  }
+  if(!musicGain)return;
+  musicGain.gain.setTargetAtTime(run?musicVolume:0,audioCtx.currentTime,.035);
+  if(!loopNode&&run&&samples.bgm){
+    loopNode=audioCtx.createBufferSource();
+    loopNode.buffer=samples.bgm;loopNode.loop=true;loopNode.connect(musicGain);loopNode.start();
+  }
+}
+function backupMusic(){
+  if(!backup){backup=new Audio(source('bgm.mp3'));backup.loop=true;}
+  routeMusic();
+}
+function initAudio(){
+  if(!unlockedAudio){
+    unlockedAudio=true;
+    musicOn=game.state().music;
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC){backupMusic();return;}
+    try{audioCtx=new AC();}catch(e){backupMusic();return;}
+    musicGain=audioCtx.createGain();musicGain.gain.value=0;musicGain.connect(audioCtx.destination);
+    for(const id of ['pop','swish','complete','miss','seal','bgm']){
+      const bytes=decode(bundle['assets/'+id+(id==='bgm'?'.mp3':'.wav')]);
+      audioCtx.decodeAudioData(bytes.buffer,b=>{
+        samples[id]=b;if(id==='bgm')routeMusic();
+      },()=>{if(id==='bgm')backupMusic();});
+    }
+  }
+  if(audioCtx&&audioCtx.state!=='running')audioCtx.resume().catch(()=>{});
+  if(backup&&backup.paused&&musicOn)routeMusic();
+}
+document.addEventListener('visibilitychange',()=>{
+  if(audioCtx){
+    if(document.hidden)audioCtx.suspend().catch(()=>{});
+    else audioCtx.resume().catch(()=>{});
+  }
+  routeMusic();last=0;
+});
+const platform={ctx,paintHero,
+  read(){try{return JSON.parse(localStorage.getItem(storeKey));}catch(e){}},
+  write(v){try{localStorage.setItem(storeKey,JSON.stringify(v));}catch(e){}},
+  vibrate(){if(navigator.vibrate)navigator.vibrate(24);},
+  music(on,volume){musicOn=on;musicVolume=volume;routeMusic();},
+  play(name,volume){
+    if(samples[name]){
+      const s=audioCtx.createBufferSource();s.buffer=samples[name];const gain=audioCtx.createGain();gain.gain.value=volume;s.connect(gain);gain.connect(audioCtx.destination);s.start();
+    }else{const a=new Audio(source(name+'.wav'));a.volume=volume;a.play().catch(()=>{});}
+  }
+};
+function resize(){
+  const box=canvas.getBoundingClientRect();
+  const dpr=Math.min(3,window.devicePixelRatio||1);
+  canvas.width=Math.round(box.width*dpr);canvas.height=Math.round(box.height*dpr);
+  const safe=getComputedStyle($('inset'));
+  game.resize(canvas.width,canvas.height,parseFloat(safe.top)*dpr,parseFloat(safe.bottom)*dpr);
+  game.render();
+}
+function frame(now){
+  if(!$('dialog').open&&!document.hidden){
+    game.update(last?(now-last)/1e3:0);game.render();last=now;
+    $('pick').hidden=game.state().mode!=='cover'||!game.state().gallery||game.state().selected!==-1;
+  }else last=0;
+  requestAnimationFrame(frame);
+}
+function load(url){return new Promise((ok,fail)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=fail;im.src=url;});}
+let originalTemplate,coverData='';
+async function setCover(url,persist=true){
+  const im=await load(url);
+  images.cover=im;coverData=url;
+  if(persist)try{localStorage.setItem('kuixing_cover_3d_v1',url);}catch(e){}
+  if(game)game.render();
+}
+$('changeCover').onclick=()=>$('coverFile').click();
+$('coverFile').onchange=()=>{
+  const f=$('coverFile').files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=async()=>{try{await setCover(r.result);$('alert').textContent='已替换封面';}catch(e){$('alert').textContent='封面读取失败';}};
+  r.readAsDataURL(f);$('coverFile').value='';
+};
+async function start(){
+  originalTemplate='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+  document.body.style.setProperty('--bg','url('+source('sky.jpg')+')');
+  [images.sky,images.art,images.hero,images.cover]=await Promise.all([load(source('sky.jpg')),load(source('art.png')),load(source('roles.png')),load(source('cover.png'))]);
+  const embedded=JSON.parse($('embedded').textContent);
+  if(embedded){if(embedded.url)await setHero(embedded.url,embedded.full,false);if(embedded.cover)await setCover(embedded.cover,false);}
+  else try{
+    const poster=localStorage.getItem('kuixing_cover_3d_v1');if(poster)await setCover(poster,false);
+    const src=localStorage.getItem('kuixing_interior_roles');
+    if(src)await setHero(src,localStorage.getItem('kuixing_paper')==='true',false);
+  }catch(e){}
+  game=createGame(platform,ATLAS,images);
+  const openPicker=()=>{if(location.hash==='#original'&&!$('dialog').open)$('dialog').showModal();};
+  window.addEventListener('hashchange',openPicker);openPicker();
+  resize();window.addEventListener('resize',resize);
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary)return;
+    initAudio();const r=canvas.getBoundingClientRect();game.tap((e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height);
+  });
+  window.addEventListener('keydown',e=>{
+    if($('dialog').open||e.repeat||!['Space','Enter'].includes(e.code))return;
+    e.preventDefault();initAudio();game.key();
+  });
+  requestAnimationFrame(frame);
+}
+function preview(){
+  const portrait=$('portrait');portrait.hidden=false;portrait.style.display='block';
+  const pen=portrait.getContext('2d');pen.clearRect(0,0,840,230);
+  [0,1,2,3,4].forEach((i)=>paintHero(pen,images.hero,84+i*168,115,165,images.full,i,212));
+  if(game)game.render();
+}
+async function setHero(url,full=false,persist=true){
+  const sheet=await load(url);
+  if(Math.abs(sheet.width/sheet.height-1877/1311)>.04&&Math.abs(sheet.width/sheet.height-1248/1979)>.016&&Math.abs(sheet.width/sheet.height-2/3)>.012)throw Error('sheet');
+  images.raw=sheet;heroData=url;images.full=full;
+  images.hero=full?sheet:paintHero.isolate(sheet,document.createElement('canvas'));
+  document.querySelector('dialog p').textContent='正在使用你选择的原图。可直接进入游戏，或保存带原图的工程和网页版。';
+  $('full').checked=full;$('choice').hidden=false;
+  $('pick').className='hasHero';$('pick').textContent='原画导出';
+  $('dialog').classList.add('ready');
+  $('export').hidden=false;$('save').hidden=false;$('choose').textContent='更换原图';
+  preview();
+  if(persist)try{localStorage.setItem('kuixing_interior_roles',url);localStorage.setItem('kuixing_paper',String(full));}catch(e){}
+}
+$('full').onchange=()=>{
+  images.full=$('full').checked;images.hero=images.full?images.raw:paintHero.isolate(images.raw,document.createElement('canvas'));preview();
+  try{if(!JSON.parse($('embedded').textContent))localStorage.setItem('kuixing_paper',String(images.full));}catch(e){}
+};
+$('pick').onclick=()=>$('dialog').showModal();
+$('done').onclick=$('cancel').onclick=()=>{$('dialog').close();if(game.state().gallery)game.key();};
+$('choose').onclick=()=>$('file').click();
+function readHero(f){
+  if(!f)return;
+  if(!$('dialog').open)$('dialog').showModal();
+  if(!['image/png','image/jpeg'].includes(f.type)){$('alert').textContent='请选择 PNG 或 JPG 图片';return;}
+  const reader=new FileReader();
+  reader.onerror=()=>{$('alert').textContent='图片读取失败，请重新选择';};
+  reader.onload=async()=>{
+    try{await setHero(reader.result);$('alert').textContent='已分离五位角色。';}
+    catch(e){$('alert').textContent=e.message==='sheet'?'请选择竖版三视图或横版五人合图。':'图片无法读取，请重新选择。';}
+  };
+  reader.readAsDataURL(f);
+}
+$('file').onchange=()=>{readHero($('file').files[0]);$('file').value='';};
+window.addEventListener('paste',e=>{
+  const f=e.clipboardData&&e.clipboardData.files[0];
+  if(f){e.preventDefault();readHero(f);}
+});
+window.addEventListener('dragover',e=>e.preventDefault());
+window.addEventListener('drop',e=>{e.preventDefault();readHero(e.dataTransfer.files[0]);});
+function download(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+$('save').onclick=()=>{
+  const json=JSON.stringify({url:heroData,full:images.full,cover:coverData});
+  const html=originalTemplate.replace(/(<script id="embedded" type="application\/json">)[^<]*/,(_,tag)=>tag+json);
+  download(new Blob([html],{type:'text/html;charset=utf-8'}),'kuixing-original.html');
+};
+function decode(str){return Uint8Array.from(atob(str),a=>a.charCodeAt(0));}
+// Store original files byte-for-byte inside a local ZIP. No server required.
+function zip(entries){
+  const blocks=[],dir=[];
+  let offset=0,length=0;
+  const u16=n=>[n&255,n>>>8&255],u32=n=>[...u16(n),...u16(n>>>16)];
+  const bytes=arr=>new Uint8Array(arr);
+  for(const [file,data] of Object.entries(entries)){
+    const path=new TextEncoder().encode('kuixing/'+file);
+    let crc=-1;
+    for(const b of data){
+      crc^=b;
+      for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+    }
+    const common=[20,0,0,8,0,0,0,0,33,0,...u32(~crc),...u32(data.length),...u32(data.length),...u16(path.length),0,0];
+    const head=bytes([80,75,3,4,...common,...path]);
+    const entry=bytes([80,75,1,2,20,0,...common,...Array(10).fill(0),...u32(offset),...path]);
+    dir.push(entry);length+=entry.length;blocks.push(head,data);offset+=head.length+data.length;
+  }
+  const tail=bytes([80,75,5,6,0,0,0,0,...u16(dir.length),...u16(dir.length),...u32(length),...u32(offset),0,0]);
+  return new Blob([...blocks,...dir,tail],{type:'application/zip'});
+}
+$('export').onclick=()=>{
+  const files={};
+  for(const id in bundle)files[id]=decode(bundle[id]);
+  if(heroData){
+  const path='assets/original.'+(heroData.startsWith('data:image/png')?'png':'jpg');
+  delete files['assets/roles.png'];
+  files[path]=decode(heroData.split(',')[1]);
+  files['config.js']=new TextEncoder().encode("module.exports='"+path+"';");
+  files['layout.js']=new TextEncoder().encode('module.exports='+Boolean(images.full)+';');
+  }
+  if(coverData){
+    const path='assets/cover.'+(coverData.startsWith('data:image/png')?'png':'jpg');
+    delete files['assets/cover.png'];
+    files[path]=decode(coverData.split(',')[1]);
+    files['cover.js']=new TextEncoder().encode("module.exports='"+path+"';");
+  }
+  download(zip(files),'kuixing-original.zip');
+};
+</script>
+<script>window.addEventListener('DOMContentLoaded',start);</script>
+</body>
+</html>
