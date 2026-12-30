@@ -1,12 +1,16 @@
 # 魁星点斗
 
+[**点击在线试玩**](https://shu004455.github.io/kuixing-diandou/) · 手机也可以扫码打开
+
+<img src="kuixing-qr.png" width="164" height="164" alt="魁星点斗网页试玩二维码">
+
 等朱笔的笔尖对准正上方，点「出笔」，一次飞行最多点亮 333 颗星。电脑也可以用空格键。成绩和声音设置保存在本机，榜单使用模拟数据。
 
-## 网页试玩
+## 离线试玩与更新
 
-直接打开 `docs/index.html` 即可离线试玩。要用 GitHub Pages 发布，进入仓库 Settings → Pages，选择 Deploy from a branch，设置为 `main` 和 `/docs`，保存后等待部署完成。
+下载仓库并解压，打开 `docs/index.html` 即可离线试玩。GitHub Pages 当前使用 `gh-pages` 分支的根目录发布。
 
-网页使用内置资源，无需额外服务器。修改游戏后，运行 `python3 build.py` 重新生成网页，并一同提交更新后的 `docs/index.html`。发布前请确保工程中不含敏感信息。
+网页使用内置资源，无需额外服务器。修改游戏后，运行 `python3 build.py` 重新生成网页，将源码和更新后的 `docs/index.html` 一同提交到 `main`，再将 `docs` 目录中的文件同步到 `gh-pages` 分支根目录。发布前请确保工程中不含敏感信息。
 
 ## 抖音小游戏
 
